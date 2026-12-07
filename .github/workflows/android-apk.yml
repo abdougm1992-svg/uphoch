@@ -1,0 +1,53 @@
+.github/workflows/android-apk.yml
+name: Build UPRUSH APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Extract game
+        run: |
+          mkdir app
+          unzip -o UPRUSH_mobile_controls_fixed.zip -d app
+
+      - name: Install dependencies
+        working-directory: app
+        run: |
+          npm install
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+
+      - name: Build Android
+        working-directory: app
+        run: |
+          echo '{"appId":"com.uprush.game","appName":"UPRUSH","webDir":"dist"}' > capacitor.config.json
+          npm run build
+          npx cap add android
+          npx cap sync android
+
+      - name: Build APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UPRUSH-APK
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
